@@ -174,10 +174,14 @@ static 可变状态。组件间除稳定关系（如 Scanner 持有 Table 引用
   - 普通：正常刷新替换策略的新近性；
   - 扫描：不刷新新近性；因扫描而**新装入**的页标记为优先淘汰；已驻留页
     不因扫描降级（否则先扫常驻页失去意义）。
-- 扫描访问模式是否启用为配置项，作为对照实验维度。扫描器构造时接收这个
-  模式，预取与页读取都用它，不能写死。undo 链的读始终按普通访问：undo 池
-  没有"普通访问"这回事，链遍历就是它的正常访问，整片扫成扫描模式会让它的
-  LRU 失去意义。
+- 扫描访问是扫描器的固定行为，不是配置维度：预取与页读取一律用它。
+  普通访问属于 TP 侧。曾存在的"普通访问"对照维度已完成对照实验后移除：
+  生产 DBMS 对扫描一律有池侧抗扫描优化（InnoDB 的 midpoint LRU、
+  PostgreSQL 的 ring buffer 等），扫描模式即业界默认，normal 是生产系统
+  不会运行的对照反事实；其代价已由 run 20 量化（池路径族扫描延迟劣化
+  约 1.8~2×，见 docs/experiment_notes.md §2），处置先例见 §7.3 的 MRU。
+  undo 链的读始终按普通访问：undo 池没有"普通访问"这回事，链遍历就是
+  它的正常访问，整片扫成扫描模式会让它的 LRU 失去意义。
 - **冷页查池直读（bypass）是允许的，依据是池外不变式 O1**：任一时刻，页
   不在基表池中 ⇒ 该页的磁盘镜像 = 此刻最新的已提交状态。
   证明：IN4 保证淘汰时写回先于条目清除，页被移出池的那一刻磁盘已是当时
@@ -512,10 +516,12 @@ read_ts 的历史节点永远不会被触碰。扫描对某行实际遍历的跳
   成为 TP 瓶颈：Linux CI 在 bp32 下，tp1/2 时 bypass 的 TP 吞吐约高 35%；
   tp4 时 4 个 TP 线程加 1 个扫描线程已占满 4 vCPU，吞吐差异消失，只剩
   扫描延迟收益（实证见 docs/experiment_notes.md §2）。
-- **热点段先扫的收益依赖扫描访问模式**：kScan 下因扫描新装入的页本就优先
-  淘汰，扫描不会挤占常驻页，baseline 顺序扫到热点页时它们通常还在池里；
-  普通访问模式下冷页会挤走热点页，先扫常驻页才有可测收益。实验矩阵里
-  这两维必须一起解释。
+- **热点段先扫的收益依赖扫描访问模式**：扫描访问不刷新新近性、因扫描新
+  装入的页优先淘汰，扫描不挤占常驻页，baseline 顺序扫到热点页时它们通常
+  还在池里。曾经的"普通访问"对照维度在对照实验完成后移除（§7.2）：
+  实验证实普通访问下池路径族扫描延迟劣化约 1.8~2×、bypass 族约
+  1.25~1.37×、bypass 对 baseline 的领先放大到约 1.48×、LRU-K 命中率
+  崩塌（docs/experiment_notes.md §2，run 20）。
 - **defer 主扫描的可见性判定与 baseline 完全一致**（含 I2 的重读），只是
   把"走链"动作替换为"记录"。
 - defer 解析阶段两种方案（实验矩阵中算两种配置）：
@@ -535,7 +541,7 @@ read_ts 的历史节点永远不会被触碰。扫描对某行实际遍历的跳
   hotfirst_bypass 的解析段恒为 0。
 - defer 二阶段的安全性依据：undo 记录不可变且只追加；主扫描记录的链头
   之后可能增长，但旧节点不变，回溯终止条件不受影响。
-- 扫描对基表页的访问一律使用扫描访问模式（§7.2，受配置开关控制）。
+- 扫描对基表页的访问一律使用扫描访问模式（§7.2，固定行为）。
 
 ## 11. 配置与工作负载
 
@@ -554,7 +560,6 @@ read_ts 的历史节点永远不会被触碰。扫描对某行实际遍历的跳
 | 每事务更新行数 | 1 | 1 / 4 / 16 |
 | 扫描策略 | baseline | baseline / hotfirst_bypass / bypass_defer_paged / defer_chain / defer_paged |
 | 扫描触发间隔 | 1000 ms | 200 / 1000 / 2000 ms |
-| 扫描访问模式 | 扫描访问（不污染缓存） | 普通访问 / 扫描访问 |
 | 替换策略 | lru | lru / clock / arc / lru_k |
 | 基表池大小 | 128 MB | 32 / 64 / 128 / 256 MB（--base-pool-mb 列表） |
 | undo 池大小 | 64 MB | 16 / 32 / 64 MB（--undo-pool-mb 列表，不进 CI 矩阵） |
@@ -719,7 +724,7 @@ undo 文件容量上限 ≥ 估算值；每事务行数 ≤ 基表池帧数—�
 顶层字段（按书写顺序，details 之前）：
   experiment_id, scan_policy, replacer, page_size_kb, row_size_b,
   table_rows, base_pool_mb, undo_pool_mb, tp_threads, key_dist,
-  rows_per_txn, scan_interval_ms, scan_access_mode,
+  rows_per_txn, scan_interval_ms,
   duration_s, scan_count, scan_latency_ms_p50, scan_latency_ms_p99,
   main_scan_ms_p50, resolve_ms_p50, base_logical_reads,
   base_physical_reads, base_physical_read_ops, base_hit_rate,
@@ -731,8 +736,7 @@ undo 文件容量上限 ≥ 估算值；每事务行数 ≤ 基表池帧数—�
 枚举值：scan_policy ∈ {baseline, hotfirst_bypass, bypass_defer_paged,
   defer_chain, defer_paged}；
   replacer ∈ {lru, clock, arc, lru_k}；
-  key_dist ∈ {uniform, zipf0.5, zipf0.8, zipf0.95}；
-  scan_access_mode ∈ {scan, normal}
+  key_dist ∈ {uniform, zipf0.5, zipf0.8, zipf0.95}
 
 details[]（数组，最后一个字段；元素按 scan_seq 升序，自 1 起）：
   scan_seq, start_time_s, main_scan_ms, resolve_ms, chain_rows,

@@ -615,21 +615,15 @@ TEST(TableScanner, PerScanStatsIgnoreConcurrentTraffic) {
   EXPECT_EQ(second.base_stats.logical_reads, env.layout.page_count());
 }
 
-// 扫描访问模式是 §7.2 的对照维度，必须真的传到池里。3 页的表、2 帧的池：
-// 扫完之后 kNormal 留下的是最后两页，kScan 留下的是第一页与最后一页，
-// 随后 Fix(0) 是否读盘就是判据。
-TEST(TableScanner, ScanAccessModeReachesThePool) {
-  const auto reads_after_fix = [](AccessMode mode) {
-    Env env(96, 2, 8, 0);
-    FillDerivedRows(env);
-    TableScanner<BasePool, UndoPool> scanner(env.base, env.undo, env.layout, mode);
-    scanner.ScanBaseline(1);
-    env.base.Unpin(env.base.Fix(0, AccessMode::kNormal));
-    return env.base_file.reads.load();
-  };
-
-  EXPECT_EQ(reads_after_fix(AccessMode::kNormal), 4u);  // 3 页 + 重新读回页 0
-  EXPECT_EQ(reads_after_fix(AccessMode::kScan), 3u);    // 页 0 还在池里
+// 扫描访问（§7.2）是扫描器的固定行为：不刷新新近性、因扫描新装入的页
+// 优先淘汰。3 页的表、2 帧的池：扫完之后页 0 还在池里，随后 Fix(0) 不读盘
+// （普通访问会把它挤走重读——该对照已按 §7.2 移除，不再作为维度）。
+TEST(TableScanner, ScanAccessKeepsEarlyPagesResident) {
+  Env env(96, 2, 8, 0);
+  FillDerivedRows(env);
+  env.scanner.ScanBaseline(1);
+  env.base.Unpin(env.base.Fix(0, AccessMode::kNormal));
+  EXPECT_EQ(env.base_file.reads.load(), 3u);
 }
 
 }  // namespace

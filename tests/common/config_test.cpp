@@ -41,7 +41,6 @@ TEST(Config, DefaultsMatchDocumentedValues) {
   EXPECT_EQ(config.rows_per_txn, 1u);
   EXPECT_EQ(config.scan_policy, ScanPolicy::kBaseline);
   EXPECT_EQ(config.scan_interval_ms, 1000u);
-  EXPECT_EQ(config.scan_access_mode, ScanAccessMode::kScan);
   EXPECT_EQ(config.replacer, Replacer::kLru);
   EXPECT_EQ(config.duration_s, 60u);
   EXPECT_EQ(config.results_dir, "./results");
@@ -78,7 +77,6 @@ TEST(Config, SetOverridesEveryKey) {
   ASSERT_TRUE(config.Set("rows_per_txn", "4", &error)) << error;
   ASSERT_TRUE(config.Set("scan_policy", "defer_paged", &error)) << error;
   ASSERT_TRUE(config.Set("scan_interval_ms", "1000", &error)) << error;
-  ASSERT_TRUE(config.Set("scan_access_mode", "normal", &error)) << error;
   ASSERT_TRUE(config.Set("replacer", "lru_k", &error)) << error;
   ASSERT_TRUE(config.Set("duration_s", "300", &error)) << error;
   ASSERT_TRUE(config.Set("results_dir", "../out", &error)) << error;
@@ -94,7 +92,6 @@ TEST(Config, SetOverridesEveryKey) {
   EXPECT_EQ(config.rows_per_txn, 4u);
   EXPECT_EQ(config.scan_policy, ScanPolicy::kDeferPaged);
   EXPECT_EQ(config.scan_interval_ms, 1000u);
-  EXPECT_EQ(config.scan_access_mode, ScanAccessMode::kNormal);
   EXPECT_EQ(config.replacer, Replacer::kLruK);
   EXPECT_EQ(config.duration_s, 300u);
   EXPECT_EQ(config.results_dir, "../out");
@@ -275,8 +272,6 @@ TEST(Config, EnumNamesMatchExperimentOutput) {
   EXPECT_STREQ(ToString(KeyDist::kZipf05), "zipf0.5");
   EXPECT_STREQ(ToString(KeyDist::kZipf08), "zipf0.8");
   EXPECT_STREQ(ToString(KeyDist::kZipf095), "zipf0.95");
-  EXPECT_STREQ(ToString(ScanAccessMode::kScan), "scan");
-  EXPECT_STREQ(ToString(ScanAccessMode::kNormal), "normal");
   EXPECT_STREQ(ToString(ScanPolicy::kBaseline), "baseline");
   EXPECT_STREQ(ToString(ScanPolicy::kHotFirstBypass), "hotfirst_bypass");
   EXPECT_STREQ(ToString(ScanPolicy::kDeferChain), "defer_chain");

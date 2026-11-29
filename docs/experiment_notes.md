@@ -283,6 +283,12 @@ AGENTS.md §11 的设计意图。seed 固定，此核验可随时重放。
   键映射维度，但置换语义与 scattered 默认等价（seed 不变），与 run 12/19
   可比。结论见 §2 最后一条。artifact 本地副本在
   `build/ci-46245896265/benchmark-20/`，代码 `2c128ff`。
+  **后续处置**：对照完成后 `scan_access_mode` 维度整体移除（配置、JSON
+  字段、benchmark 输入一并删除）——生产 DBMS 对扫描一律有池侧抗扫描
+  优化（InnoDB midpoint LRU、PostgreSQL ring buffer），扫描访问是业界
+  默认行为，normal 是生产系统不会运行的反事实，其对照价值已由本轮
+  量化完毕。处置先例：§7.3 的 MRU、§7 的键映射。run 20 是该维度的
+  最后一次实验，其 JSON 含 scan_access_mode 字段（旧 schema）。
 
 重抽命令：`python3 scripts/summarize.py <json...>`。新增批次时在此追加
 （日期、commit、命令、数据位置），不要只把 JSON 留在临时目录。

@@ -115,7 +115,7 @@ TEST(ExperimentJson, EmitsTopLevelFieldsInSpecOrderAndDetailsLast) {
   const std::vector<std::string> order = {
       "experiment_id", "scan_policy", "replacer", "page_size_kb", "row_size_b", "table_rows",
       "base_pool_mb", "undo_pool_mb", "tp_threads", "key_dist", "rows_per_txn",
-      "scan_interval_ms", "scan_access_mode", "duration_s", "scan_count", "scan_latency_ms_p50",
+      "scan_interval_ms", "duration_s", "scan_count", "scan_latency_ms_p50",
       "scan_latency_ms_p99", "main_scan_ms_p50", "resolve_ms_p50", "base_logical_reads",
       "base_physical_reads", "base_physical_read_ops", "base_hit_rate", "undo_logical_reads",
       "undo_physical_reads", "undo_physical_read_ops", "undo_hit_rate", "tp_throughput_txn_per_s",

@@ -20,14 +20,5 @@ TEST(ExperimentEnums, ScanPolicyParsedFromConfigReachesTheScanner) {
   EXPECT_STREQ(ToString(config.scan_policy), "hotfirst_bypass");
 }
 
-// ScanAccessMode 与 AccessMode 的枚举项顺序相反（scan/normal 对 normal/scan），
-// 按序号 static_cast 会把语义整个反转。这条用例把"顺序确实相反"和"具名转换
-// 正确"同时钉住——将来谁把两个枚举改成同序，这条会提醒他去删掉这条防护。
-TEST(ExperimentEnums, ScanAccessModeConvertsByNameNotByOrdinal) {
-  EXPECT_EQ(ToAccessMode(ScanAccessMode::kScan), AccessMode::kScan);
-  EXPECT_EQ(ToAccessMode(ScanAccessMode::kNormal), AccessMode::kNormal);
-  EXPECT_NE(static_cast<int>(ScanAccessMode::kScan), static_cast<int>(AccessMode::kScan));
-}
-
 }  // namespace
 }  // namespace mvcc

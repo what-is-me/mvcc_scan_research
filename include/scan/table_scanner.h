@@ -23,13 +23,6 @@
 
 namespace mvcc {
 
-// 配置层的 ScanAccessMode 与池的 AccessMode 枚举项顺序相反（kScan/kNormal
-// 对 kNormal/kScan），按序号 static_cast 会静默反转语义。只保留这一处具名
-// 转换，装配层必须走它。
-inline AccessMode ToAccessMode(ScanAccessMode mode) {
-  return mode == ScanAccessMode::kScan ? AccessMode::kScan : AccessMode::kNormal;
-}
-
 // 扫描的副产品：行数、走链行数、总跳数、可见数据的折叠值，以及本次扫描**自己**
 // 发出的页请求计数（对应结果 JSON 里 details[] 的每扫描字段）。计数由池在调用
 // 线程内累加到这两个字段上，不含并发 TP 的流量——池级计数器是所有线程共享的，
@@ -144,15 +137,14 @@ inline bool CheckBaseVersion(Row row, Timestamp read_ts, UndoRowId& cursor) {
 template <typename BasePool, typename UndoPool>
 class TableScanner {
  public:
-  // mode 是 §7.2 的对照维度：kScan 不刷新新近性、新装入的页优先淘汰；kNormal
-  // 与普通访问无异。undo 链的读始终按 kNormal——undo 池没有"普通访问"这回事，
+  // 基表页一律按扫描访问（§7.2）：不刷新新近性、新装入的页优先淘汰——
+  // 这是扫描器的固定行为，不再提供配置开关（生产 DBMS 对扫描一律有池侧
+  // 抗扫描优化）。undo 链的读始终按 kNormal——undo 池没有"普通访问"这回事，
   // 链遍历就是它的正常访问，整片扫成扫描模式会让它的 LRU 失去意义。
-  TableScanner(BasePool& base_pool, UndoPool& undo_pool, const TableLayout& layout,
-               AccessMode mode = AccessMode::kScan)
+  TableScanner(BasePool& base_pool, UndoPool& undo_pool, const TableLayout& layout)
       : base_pool_(&base_pool),
         undo_pool_(&undo_pool),
         layout_(&layout),
-        mode_(mode),
         // 冷段直读的私有缓冲：深度与预取一致（容量为 0 时退化为单页直读）。
         // 扇区对齐由 AlignedBuffer 保证，直读要求三者按扇区对齐（§6）。
         bypass_buffer_(std::max(base_pool.prefetch_capacity(), size_t{1}) * layout.page_size()) {}
@@ -335,7 +327,8 @@ class TableScanner {
     for (size_t first = 0; first < page_count; first += batch) {
       const size_t count = std::min(batch, page_count - first);
       if (capacity != 0) {
-        base_pool_->Prefetch(static_cast<PageId>(first), count, mode_, &result.base_stats);
+        base_pool_->Prefetch(static_cast<PageId>(first), count, AccessMode::kScan,
+                             &result.base_stats);
       }
       for (size_t index = 0; index < count; ++index) {
         ScanPage(static_cast<PageId>(first + index), result, on_row);
@@ -362,7 +355,7 @@ class TableScanner {
                pages[index + run] == pages[index + run - 1] + 1) {
           ++run;
         }
-        base_pool_->Prefetch(pages[index], run, mode_, &result.base_stats);
+        base_pool_->Prefetch(pages[index], run, AccessMode::kScan, &result.base_stats);
       }
       for (size_t offset = 0; offset < run; ++offset) {
         ScanPage(pages[index + offset], result, scan_row);
@@ -428,7 +421,7 @@ class TableScanner {
 
   template <typename OnRow>
   void ScanPage(PageId id, ScanResult& result, OnRow& on_row) {
-    Frame* frame = base_pool_->Fix(id, mode_, &result.base_stats);
+    Frame* frame = base_pool_->Fix(id, AccessMode::kScan, &result.base_stats);
     const PinGuard<BasePool> pin(*base_pool_, frame);
     ScanPageData(frame->data, on_row);
   }
@@ -483,7 +476,6 @@ class TableScanner {
   BasePool* base_pool_;
   UndoPool* undo_pool_;
   const TableLayout* layout_;
-  AccessMode mode_;
   AlignedBuffer bypass_buffer_;
 };
 

@@ -62,11 +62,6 @@ constexpr EnumEntry<KeyDist> kKeyDistEntries[] = {
     {"zipf0.95", KeyDist::kZipf095},
 };
 
-constexpr EnumEntry<ScanAccessMode> kScanAccessModeEntries[] = {
-    {"scan", ScanAccessMode::kScan},
-    {"normal", ScanAccessMode::kNormal},
-};
-
 constexpr EnumEntry<ScanPolicy> kScanPolicyEntries[] = {
     {"baseline", ScanPolicy::kBaseline},
     {"hotfirst_bypass", ScanPolicy::kHotFirstBypass},
@@ -104,7 +99,6 @@ const char* EnumName(const EnumEntry<E> (&entries)[N], E value) {
 }  // namespace
 
 const char* ToString(KeyDist value) { return EnumName(kKeyDistEntries, value); }
-const char* ToString(ScanAccessMode value) { return EnumName(kScanAccessModeEntries, value); }
 const char* ToString(ScanPolicy value) { return EnumName(kScanPolicyEntries, value); }
 const char* ToString(Replacer value) { return EnumName(kReplacerEntries, value); }
 
@@ -162,12 +156,6 @@ bool Config::Set(std::string_view key, std::string_view value, std::string* erro
   }
   if (key == "scan_interval_ms") {
     if (!ParseSize(value, &scan_interval_ms)) return invalid("integer");
-    return true;
-  }
-  if (key == "scan_access_mode") {
-    if (!ParseEnum(kScanAccessModeEntries, value, &scan_access_mode)) {
-      return invalid("scan | normal");
-    }
     return true;
   }
   if (key == "replacer") {
@@ -268,7 +256,6 @@ std::string Config::Describe() const {
   text += " rows_per_txn=" + std::to_string(rows_per_txn);
   text += " scan_policy=" + std::string(ToString(scan_policy));
   text += " scan_interval_ms=" + std::to_string(scan_interval_ms);
-  text += " scan_access_mode=" + std::string(ToString(scan_access_mode));
   text += " replacer=" + std::string(ToString(replacer));
   text += " duration_s=" + std::to_string(duration_s);
   text += " results_dir=" + results_dir;

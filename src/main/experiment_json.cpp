@@ -65,7 +65,6 @@ void WriteExperimentJson(const ExperimentSummary& summary, const std::filesystem
   json += "  \"key_dist\": \"" + std::string(ToString(config.key_dist)) + "\",\n";
   json += "  \"rows_per_txn\": " + std::to_string(config.rows_per_txn) + ",\n";
   json += "  \"scan_interval_ms\": " + std::to_string(config.scan_interval_ms) + ",\n";
-  json += "  \"scan_access_mode\": \"" + std::string(ToString(config.scan_access_mode)) + "\",\n";
   json += "  \"duration_s\": " + std::to_string(config.duration_s) + ",\n";
   json += "  \"scan_count\": " + std::to_string(summary.scan_count) + ",\n";
   json += "  \"scan_latency_ms_p50\": " + Number(summary.scan_latency_ms_p50) + ",\n";

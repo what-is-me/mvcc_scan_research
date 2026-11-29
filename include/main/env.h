@@ -37,7 +37,7 @@ class ExperimentEnv {
                   FrameHashTable(UndoFrames(config)), LruReplacer(UndoFrames(config))),
         allocator(),
         timestamps(config.tp_threads),
-        scanner(base_pool, undo_pool, layout, ToAccessMode(config.scan_access_mode)) {}
+        scanner(base_pool, undo_pool, layout) {}
 
   ExperimentEnv(const ExperimentEnv&) = delete;
   ExperimentEnv& operator=(const ExperimentEnv&) = delete;

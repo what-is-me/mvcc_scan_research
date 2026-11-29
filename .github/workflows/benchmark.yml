@@ -33,9 +33,6 @@ on:
       key_dist:
         description: 键分布；uniform / zipf0.5 / zipf0.8 / zipf0.95
         default: 'zipf0.8'
-      scan_access_mode:
-        description: 扫描访问模式；scan（不刷新新近性）/ normal（刷新新近性，对照量化"扫描不污染缓存"）
-        default: 'scan'
 
 permissions:
   contents: read
@@ -90,7 +87,6 @@ jobs:
               config/default.cfg \
               tp_threads="$tp" \
               key_dist=${{ inputs.key_dist || 'zipf0.8' }} \
-              scan_access_mode=${{ inputs.scan_access_mode || 'scan' }} \
               duration_s=${{ inputs.duration_s || '10' }} \
               table_rows=${{ inputs.table_rows || '2000000' }} \
               undo_capacity_gb=${{ inputs.undo_capacity_gb || '16' }} \
