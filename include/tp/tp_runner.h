@@ -28,10 +28,9 @@ struct TpConfig {
   size_t threads = 8;
   size_t rows_per_txn = 1;
   uint64_t txns_per_thread = 1000;
-  // 键分布与映射都来自配置层的枚举；theta 由 ZipfTheta 统一换算，负载层
+  // 键分布来自配置层的枚举；theta 由 ZipfTheta 统一换算，负载层
   // 不再自己维护一份隐式映射。
   KeyDist key_dist = KeyDist::kZipf08;
-  KeyMapping mapping = KeyMapping::kScattered;
   uint64_t seed = 0x5EED5EEDull;
   // benchmark 关闭提交日志：60 s x 数十万事务/s 的日志只喂内存，oracle
   // 用例才需要它。latency 直方图始终记录，吞吐与延迟是实验的核心指标。
@@ -161,7 +160,7 @@ TpOutcome RunTp(BasePool& base, UndoPool& undo, const TableLayout& layout,
   assert(config.threads <= timestamps.slot_count());
   assert(config.rows_per_txn > 0);
 
-  const KeyMapper mapper(layout.row_count(), config.mapping, config.seed);
+  const KeyMapper mapper(layout.row_count(), config.seed);
   std::vector<TpOutcome> partial(config.threads);
 
   std::vector<std::thread> workers;

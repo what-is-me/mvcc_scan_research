@@ -10,7 +10,6 @@ namespace mvcc {
 // 实验维度的枚举只有这一份定义。扫描器、负载层、替换策略都从这里取，
 // 各自另立一份会在装配层（同一 TU 同时包含配置与实现头）直接编译失败。
 enum class KeyDist { kUniform, kZipf05, kZipf08, kZipf095 };
-enum class KeyMapping { kScattered, kHead };
 enum class ScanAccessMode { kScan, kNormal };
 enum class ScanPolicy {
   kBaseline,
@@ -22,7 +21,6 @@ enum class ScanPolicy {
 enum class Replacer { kLru, kClock, kArc, kLruK };
 
 const char* ToString(KeyDist value);
-const char* ToString(KeyMapping value);
 const char* ToString(ScanAccessMode value);
 const char* ToString(ScanPolicy value);
 const char* ToString(Replacer value);
@@ -38,7 +36,6 @@ struct Config {
 
   size_t tp_threads = 8;
   KeyDist key_dist = KeyDist::kZipf08;
-  KeyMapping key_mapping = KeyMapping::kScattered;
   size_t rows_per_txn = 1;
 
   ScanPolicy scan_policy = ScanPolicy::kBaseline;

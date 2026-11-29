@@ -7,17 +7,15 @@
 #include <random>
 #include <vector>
 
-#include "common/config.h"
-
 namespace mvcc {
 
-// 逻辑热点排名 -> 物理行号。scattered 用固定种子的置换表把热点均匀打散到全表：
-// 直接映射会让 Zipf 把竞争压到表头几页，行锁与写冲突全部集中在那里（§11）。
+// 逻辑热点排名 -> 物理行号：固定种子的置换表把热点均匀打散到全表（§11）。
+// 直接映射会让 Zipf 把竞争压到表头几页，行锁与写冲突全部集中在那里；
+// 页级局部性应由负载本身制造，而不是由映射放大。
 class KeyMapper {
  public:
-  KeyMapper(uint64_t row_count, KeyMapping mapping, uint64_t seed) : mapping_(mapping) {
+  KeyMapper(uint64_t row_count, uint64_t seed) {
     assert(row_count > 0);
-    if (mapping_ != KeyMapping::kScattered) return;
 
     permutation_.resize(row_count);
     std::iota(permutation_.begin(), permutation_.end(), uint64_t{0});
@@ -25,12 +23,9 @@ class KeyMapper {
     std::shuffle(permutation_.begin(), permutation_.end(), rng);
   }
 
-  uint64_t Map(uint64_t rank) const {
-    return mapping_ == KeyMapping::kHead ? rank : permutation_[rank];
-  }
+  uint64_t Map(uint64_t rank) const { return permutation_[rank]; }
 
  private:
-  KeyMapping mapping_;
   std::vector<uint64_t> permutation_;
 };
 

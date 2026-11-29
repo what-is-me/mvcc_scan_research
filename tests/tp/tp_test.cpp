@@ -77,7 +77,6 @@ TEST(TpWorkload, TerminalStateMatchesReplayOracle) {
     config.rows_per_txn = rows_per_txn;
     config.txns_per_thread = kTxnsPerThread;
     config.key_dist = KeyDist::kZipf08;
-    config.mapping = KeyMapping::kScattered;
 
     const TpOutcome outcome =
         RunTp(env.base, env.undo, env.layout, env.allocator, env.timestamps, config);
@@ -106,37 +105,13 @@ TEST(TpWorkload, TerminalStateMatchesReplayOracle) {
   }
 }
 
-// 排名到行号是双射，两种映射的行级冲突率统计上相同；差别在页级分布：
-// head 把前 1% 压进几页，这些页常驻，物理读明显更少。§11 默认 scattered
-// 是为了让热点页由页内热点行密度自然涌现，而不是被映射人为压缩。
-TEST(TpWorkload, HeadMappingTouchesFewerPages) {
-  const auto run = [](KeyMapping mapping) {
-    Env env;
-    TpConfig config;
-    config.threads = kThreads;
-    config.rows_per_txn = 1;
-    config.txns_per_thread = kTxnsPerThread;
-    config.key_dist = KeyDist::kZipf08;
-    config.mapping = mapping;
-    RunTp(env.base, env.undo, env.layout, env.allocator, env.timestamps, config);
-    return env.base.stats().physical_reads;
-  };
-
-  const uint64_t head_reads = run(KeyMapping::kHead);
-  const uint64_t scattered_reads = run(KeyMapping::kScattered);
-
-  EXPECT_GT(head_reads, 0u);
-  EXPECT_LT(head_reads, scattered_reads);
-}
-
 struct ScanSample {
   Timestamp read_ts = 0;
   uint64_t checksum = 0;
 };
 
-// §12 的中途扫描校验：TP 进行中反复取快照扫描，每次都与"回放
-// commit_ts < read_ts 的提交"后的期望比对。终态 oracle 只能保住最后一步，
-// 读到未提交版本、链头跳过已提交版本这类错误必须靠运行期采样暴露。
+// 排名到行号经固定置换表映射，热点页由页内热点行密度自然涌现（§11）：
+// 中途扫描校验在散布负载下运行，覆盖"走链行散布全表"的一般场景。
 TEST(TpWorkload, MidRunScansMatchReplayOracle) {
   // 40000 次更新需要约 2500 页 undo，给到 5000。
   Env env(5000);
@@ -146,9 +121,8 @@ TEST(TpWorkload, MidRunScansMatchReplayOracle) {
   config.rows_per_txn = 1;
   config.txns_per_thread = 40000;
   config.key_dist = KeyDist::kZipf08;
-  config.mapping = KeyMapping::kScattered;
 
-  const KeyMapper mapper(env.layout.row_count(), config.mapping, config.seed);
+  const KeyMapper mapper(env.layout.row_count(), config.seed);
   std::vector<TpOutcome> partial(config.threads);
 
   std::atomic<bool> stop{false};
@@ -210,9 +184,8 @@ TEST(TpWorkload, AllScanPoliciesAgreeUnderConcurrentTp) {
   config.rows_per_txn = 4;
   config.txns_per_thread = 8000;
   config.key_dist = KeyDist::kZipf08;
-  config.mapping = KeyMapping::kScattered;
 
-  const KeyMapper mapper(env.layout.row_count(), config.mapping, config.seed);
+  const KeyMapper mapper(env.layout.row_count(), config.seed);
   std::vector<TpOutcome> partial(config.threads);
   std::atomic<size_t> running{config.threads};
 
@@ -274,7 +247,7 @@ TEST(TpWorkload, WorkerStopsOnFlagAndSkipsCommitLog) {
   config.txns_per_thread = 1'000'000'000ull;
   config.key_dist = KeyDist::kUniform;
   config.record_log = false;
-  const KeyMapper mapper(env.layout.row_count(), config.mapping, config.seed);
+  const KeyMapper mapper(env.layout.row_count(), config.seed);
 
   std::atomic<bool> stop{false};
   std::vector<TpOutcome> partial(config.threads);
@@ -298,8 +271,10 @@ TEST(TpWorkload, WorkerStopsOnFlagAndSkipsCommitLog) {
 
 // 键分布通过 TpConfig::key_dist 进入负载层。调度决定不了采样序列（种子固定），
 // 冲突只让个别事务缺席，所以"头部 1% 行吃掉多少比例的更新"是稳定的接线信号：
-// head 映射下 zipf-0.8 约 20%~28%，均匀分布约 1%，差距五倍以上。
-TEST(TpWorkload, KeyDistWiringConcentratesUpdatesOnTheHeadRows) {
+// 排名到行号经固定置换表映射，同一 seed 下置换唯一确定。测试用同一 seed
+// 复刻 KeyMapper，取最热 1% 排名对应的固定行集：zipf-0.8 下它吸收约
+// 20%~28% 的提交，均匀分布约 1%，差距五倍以上。
+TEST(TpWorkload, KeyDistWiringConcentratesUpdatesOnFewRows) {
   const auto run = [](KeyDist dist) {
     Env env(2400);
     TpConfig config;
@@ -307,22 +282,24 @@ TEST(TpWorkload, KeyDistWiringConcentratesUpdatesOnTheHeadRows) {
     config.rows_per_txn = 1;
     config.txns_per_thread = kTxnsPerThread;
     config.key_dist = dist;
-    config.mapping = KeyMapping::kHead;
     return RunTp(env.base, env.undo, env.layout, env.allocator, env.timestamps, config);
   };
 
   const TableLayout layout(kPageSize, kRowSize, kTableRows);
-  const auto hot_updates = [&layout](const TpOutcome& outcome) {
-    const size_t cutoff = layout.row_count() / 100;  // 前 1% 的行
+  const KeyMapper mapper(layout.row_count(), TpConfig{}.seed);
+  std::vector<char> hot_row(layout.row_count(), 0);
+  const size_t hot_ranks = layout.row_count() / 100;
+  for (size_t rank = 0; rank < hot_ranks; ++rank) hot_row[mapper.Map(rank)] = 1;
+  const auto hot_commits = [&hot_row, &layout](const TpOutcome& outcome) {
     size_t hot = 0;
     for (const CommitEntry& entry : outcome.commits) {
-      if (layout.LinearRow(entry.row) < cutoff) ++hot;
+      if (hot_row[layout.LinearRow(entry.row)]) ++hot;
     }
     return hot;
   };
 
-  const size_t uniform_hot = hot_updates(run(KeyDist::kUniform));
-  const size_t zipf_hot = hot_updates(run(KeyDist::kZipf08));
+  const size_t uniform_hot = hot_commits(run(KeyDist::kUniform));
+  const size_t zipf_hot = hot_commits(run(KeyDist::kZipf08));
   const size_t attempts = kThreads * kTxnsPerThread;
 
   EXPECT_LT(uniform_hot, attempts / 50);   // 期望约 1%

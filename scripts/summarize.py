@@ -155,7 +155,7 @@ def Report(summaries):
         f"{first.get('row_size_b', '?')} B 行 × {first.get('table_rows', '?')} 行，"
         f"base_pool_mb={bp_tiers}，undo_pool_mb={up_tiers}，"
         f"tp_threads={tp_tiers}，key_dist={first.get('key_dist', '?')}，"
-        f"key_mapping={first.get('key_mapping', '?')}，duration_s={first.get('duration_s', '?')}）。",
+        f"duration_s={first.get('duration_s', '?')}）。",
         "",
         "命中率 = 1 − 逻辑未命中/逻辑读（§12）；reads 为扫描端逻辑读，read ops 为设备读调用次数，",
         "两者之比即预取摊销倍数。扫描延迟取 details 的逐次平均（avg），p99 仅作尾部参考。",

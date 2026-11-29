@@ -62,11 +62,6 @@ constexpr EnumEntry<KeyDist> kKeyDistEntries[] = {
     {"zipf0.95", KeyDist::kZipf095},
 };
 
-constexpr EnumEntry<KeyMapping> kKeyMappingEntries[] = {
-    {"scattered", KeyMapping::kScattered},
-    {"head", KeyMapping::kHead},
-};
-
 constexpr EnumEntry<ScanAccessMode> kScanAccessModeEntries[] = {
     {"scan", ScanAccessMode::kScan},
     {"normal", ScanAccessMode::kNormal},
@@ -109,7 +104,6 @@ const char* EnumName(const EnumEntry<E> (&entries)[N], E value) {
 }  // namespace
 
 const char* ToString(KeyDist value) { return EnumName(kKeyDistEntries, value); }
-const char* ToString(KeyMapping value) { return EnumName(kKeyMappingEntries, value); }
 const char* ToString(ScanAccessMode value) { return EnumName(kScanAccessModeEntries, value); }
 const char* ToString(ScanPolicy value) { return EnumName(kScanPolicyEntries, value); }
 const char* ToString(Replacer value) { return EnumName(kReplacerEntries, value); }
@@ -153,10 +147,6 @@ bool Config::Set(std::string_view key, std::string_view value, std::string* erro
     if (!ParseEnum(kKeyDistEntries, value, &key_dist)) {
       return invalid("uniform | zipf0.5 | zipf0.8 | zipf0.95");
     }
-    return true;
-  }
-  if (key == "key_mapping") {
-    if (!ParseEnum(kKeyMappingEntries, value, &key_mapping)) return invalid("scattered | head");
     return true;
   }
   if (key == "rows_per_txn") {
@@ -275,7 +265,6 @@ std::string Config::Describe() const {
   text += " undo_capacity_gb=" + std::to_string(undo_capacity_gb);
   text += " tp_threads=" + std::to_string(tp_threads);
   text += " key_dist=" + std::string(ToString(key_dist));
-  text += " key_mapping=" + std::string(ToString(key_mapping));
   text += " rows_per_txn=" + std::to_string(rows_per_txn);
   text += " scan_policy=" + std::string(ToString(scan_policy));
   text += " scan_interval_ms=" + std::to_string(scan_interval_ms);

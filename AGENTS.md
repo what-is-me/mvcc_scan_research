@@ -551,7 +551,6 @@ read_ts 的历史节点永远不会被触碰。扫描对某行实际遍历的跳
 | undo 文件容量上限 | 16 GB | 按实验时长估算，见下 |
 | TP 线程数 | 8 | 1 / 4 / 8 / 16 |
 | TP 键分布 | Zipf θ = 0.8 | 均匀 / 0.5 / 0.8 / 0.95 |
-| TP 键映射 | 散布（置换打乱） | 散布 / 头部集中 |
 | 每事务更新行数 | 1 | 1 / 4 / 16 |
 | 扫描策略 | baseline | baseline / hotfirst_bypass / bypass_defer_paged / defer_chain / defer_paged |
 | 扫描触发间隔 | 1000 ms | 200 / 1000 / 2000 ms |
@@ -596,15 +595,15 @@ O_DIRECT）：缓冲池是唯一的页缓存，若让系统页缓存再兜一层
 **键分布与键映射**：
 
 - Zipf 生成器采用 YCSB 标准实现（近似 Zipf，θ 为倾斜参数）。
-- YCSB 的 Zipf 使最小键最热。排名到行号是双射，映射方式不改变行级冲突率；
-  它改变的是**页级分布**：直接映射把热点行压进基表前几页，这几页常驻内存、
-  其余页近乎冷数据，页级局部性被映射人为放大，实验测到的不再是倾斜负载下
-  的一般行为。散布模式把热点行均匀摊到全表，热点页由页内热点行密度自然
-  涌现。
-- **散布模式（默认）**：建表时预生成一张固定种子的随机置换表
-  perm[0..N)，逻辑热点排名 r 经物理行号 = perm[r] 映射，热点行均匀
-  散布全表，热点页由"页内热点行密度"自然涌现。
-- 头部集中模式：逻辑排名直接映射行号，作为极端对照保留。
+- YCSB 的 Zipf 使最小键最热。排名到行号经固定种子的随机置换表映射
+  （建表时预生成 perm[0..N)，逻辑热点排名 r 经物理行号 = perm[r]），
+  热点行均匀散布全表，热点页由页内热点行密度自然涌现——页级局部性
+  由负载本身制造，不由映射放大。
+- 曾有键映射配置维度（散布 / 头部集中）：头部集中为恒等映射，把热点
+  行压进表前缀页。已移除——前缀热页与 baseline 的升序扫描天然重合，
+  hotfirst 系"先扫常驻页"的排序机制被中和，策略对照塌缩为纯 I/O 维度，
+  而该维度已由物理读与读调用计数分离（§7.5、§12）；且全部实验批次
+  （run 8–19）从未使用它。处置先例见 §7.3 的 MRU。
 - 配置层的键分布（均匀 / 0.5 / 0.8 / 0.95）只存枚举，到 theta 的换算集中
   在一个具名函数里；均匀用 theta = 0，公式在 0 处自然退化，不给生成器另开
   分支。生成器本身只认 theta，并强制 theta < 1（YCSB 逆变换的适用区间；
@@ -720,7 +719,7 @@ undo 文件容量上限 ≥ 估算值；每事务行数 ≤ 基表池帧数—�
 顶层字段（按书写顺序，details 之前）：
   experiment_id, scan_policy, replacer, page_size_kb, row_size_b,
   table_rows, base_pool_mb, undo_pool_mb, tp_threads, key_dist,
-  key_mapping, rows_per_txn, scan_interval_ms, scan_access_mode,
+  rows_per_txn, scan_interval_ms, scan_access_mode,
   duration_s, scan_count, scan_latency_ms_p50, scan_latency_ms_p99,
   main_scan_ms_p50, resolve_ms_p50, base_logical_reads,
   base_physical_reads, base_physical_read_ops, base_hit_rate,
@@ -733,7 +732,6 @@ undo 文件容量上限 ≥ 估算值；每事务行数 ≤ 基表池帧数—�
   defer_chain, defer_paged}；
   replacer ∈ {lru, clock, arc, lru_k}；
   key_dist ∈ {uniform, zipf0.5, zipf0.8, zipf0.95}；
-  key_mapping ∈ {scattered, head}；
   scan_access_mode ∈ {scan, normal}
 
 details[]（数组，最后一个字段；元素按 scan_seq 升序，自 1 起）：

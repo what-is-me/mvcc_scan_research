@@ -103,9 +103,8 @@ ExperimentSummary RunExperimentWith(const Config& config, const std::string& exp
     tp.rows_per_txn = config.rows_per_txn;
     tp.txns_per_thread = kMaxTxnsPerThread;  // 实际由 stop 旗标按时长结束
     tp.key_dist = config.key_dist;
-    tp.mapping = config.key_mapping;
     tp.record_log = false;  // benchmark 不留提交日志；正确性 oracle 属测试层
-    const KeyMapper mapper(layout.row_count(), tp.mapping, tp.seed);
+    const KeyMapper mapper(layout.row_count(), tp.seed);
 
     const auto started = std::chrono::steady_clock::now();
     std::atomic<bool> stop{false};

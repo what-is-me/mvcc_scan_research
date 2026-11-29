@@ -63,7 +63,6 @@ void WriteExperimentJson(const ExperimentSummary& summary, const std::filesystem
   json += "  \"undo_pool_mb\": " + std::to_string(config.undo_pool_mb) + ",\n";
   json += "  \"tp_threads\": " + std::to_string(config.tp_threads) + ",\n";
   json += "  \"key_dist\": \"" + std::string(ToString(config.key_dist)) + "\",\n";
-  json += "  \"key_mapping\": \"" + std::string(ToString(config.key_mapping)) + "\",\n";
   json += "  \"rows_per_txn\": " + std::to_string(config.rows_per_txn) + ",\n";
   json += "  \"scan_interval_ms\": " + std::to_string(config.scan_interval_ms) + ",\n";
   json += "  \"scan_access_mode\": \"" + std::string(ToString(config.scan_access_mode)) + "\",\n";

@@ -38,7 +38,6 @@ TEST(Config, DefaultsMatchDocumentedValues) {
   EXPECT_EQ(config.undo_capacity_gb, 16u);
   EXPECT_EQ(config.tp_threads, 8u);
   EXPECT_EQ(config.key_dist, KeyDist::kZipf08);
-  EXPECT_EQ(config.key_mapping, KeyMapping::kScattered);
   EXPECT_EQ(config.rows_per_txn, 1u);
   EXPECT_EQ(config.scan_policy, ScanPolicy::kBaseline);
   EXPECT_EQ(config.scan_interval_ms, 1000u);
@@ -76,7 +75,6 @@ TEST(Config, SetOverridesEveryKey) {
   ASSERT_TRUE(config.Set("undo_capacity_gb", "4", &error)) << error;
   ASSERT_TRUE(config.Set("tp_threads", "16", &error)) << error;
   ASSERT_TRUE(config.Set("key_dist", "zipf0.95", &error)) << error;
-  ASSERT_TRUE(config.Set("key_mapping", "head", &error)) << error;
   ASSERT_TRUE(config.Set("rows_per_txn", "4", &error)) << error;
   ASSERT_TRUE(config.Set("scan_policy", "defer_paged", &error)) << error;
   ASSERT_TRUE(config.Set("scan_interval_ms", "1000", &error)) << error;
@@ -93,7 +91,6 @@ TEST(Config, SetOverridesEveryKey) {
   EXPECT_EQ(config.undo_capacity_gb, 4u);
   EXPECT_EQ(config.tp_threads, 16u);
   EXPECT_EQ(config.key_dist, KeyDist::kZipf095);
-  EXPECT_EQ(config.key_mapping, KeyMapping::kHead);
   EXPECT_EQ(config.rows_per_txn, 4u);
   EXPECT_EQ(config.scan_policy, ScanPolicy::kDeferPaged);
   EXPECT_EQ(config.scan_interval_ms, 1000u);
@@ -278,8 +275,6 @@ TEST(Config, EnumNamesMatchExperimentOutput) {
   EXPECT_STREQ(ToString(KeyDist::kZipf05), "zipf0.5");
   EXPECT_STREQ(ToString(KeyDist::kZipf08), "zipf0.8");
   EXPECT_STREQ(ToString(KeyDist::kZipf095), "zipf0.95");
-  EXPECT_STREQ(ToString(KeyMapping::kScattered), "scattered");
-  EXPECT_STREQ(ToString(KeyMapping::kHead), "head");
   EXPECT_STREQ(ToString(ScanAccessMode::kScan), "scan");
   EXPECT_STREQ(ToString(ScanAccessMode::kNormal), "normal");
   EXPECT_STREQ(ToString(ScanPolicy::kBaseline), "baseline");

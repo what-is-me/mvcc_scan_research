@@ -4,6 +4,7 @@
 
 #include <gtest/gtest.h>
 
+#include "common/config.h"
 #include "tp/key_mapper.h"
 #include "tp/zipf.h"
 
@@ -52,9 +53,9 @@ TEST(ZipfGenerator, SkewGrowsWithTheta) {
   EXPECT_GT(steep, shallow);
 }
 
-TEST(KeyMapper, ScatteredMapsOntoFullPermutation) {
+TEST(KeyMapper, MapsOntoFullPermutation) {
   constexpr uint64_t kRows = 10000;
-  const KeyMapper mapper(kRows, KeyMapping::kScattered, 3);
+  const KeyMapper mapper(kRows, 3);
 
   std::set<uint64_t> seen;
   for (uint64_t rank = 0; rank < kRows; ++rank) {
@@ -63,15 +64,6 @@ TEST(KeyMapper, ScatteredMapsOntoFullPermutation) {
     ASSERT_TRUE(seen.insert(row).second) << "rank " << rank << " maps to a duplicate row";
   }
   EXPECT_EQ(seen.size(), kRows);
-}
-
-TEST(KeyMapper, HeadIsIdentity) {
-  constexpr uint64_t kRows = 1000;
-  const KeyMapper mapper(kRows, KeyMapping::kHead, 3);
-
-  for (uint64_t rank = 0; rank < kRows; ++rank) {
-    EXPECT_EQ(mapper.Map(rank), rank);
-  }
 }
 
 // 配置层的四种键分布必须都能落到可用的 theta 上：均匀用 0，公式在 0 处
